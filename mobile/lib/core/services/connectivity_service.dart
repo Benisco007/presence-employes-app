@@ -1,19 +1,25 @@
-// Détection de la connexion (connectivity_plus).
-// Responsable : Marie-Josée — issue #12.
+// Détection de la connexion (connectivity_plus) — Marie-Josée, #12.
 import 'package:connectivity_plus/connectivity_plus.dart';
 
-class ConnectivityService {
+abstract class ConnectivityChecker {
+  Future<bool> get isOnline;
+  Stream<bool> get onStatusChanged;
+}
+
+class ConnectivityService implements ConnectivityChecker {
   ConnectivityService([Connectivity? connectivity])
     : _connectivity = connectivity ?? Connectivity();
 
   final Connectivity _connectivity;
 
-  Future<bool> get isOnline async {
-    final results = await _connectivity.checkConnectivity();
-    return !results.contains(ConnectivityResult.none);
-  }
+  bool _online(List<ConnectivityResult> results) =>
+      results.any((r) => r != ConnectivityResult.none);
 
-  Stream<bool> get onStatusChanged => _connectivity.onConnectivityChanged.map(
-    (results) => !results.contains(ConnectivityResult.none),
-  );
+  @override
+  Future<bool> get isOnline async =>
+      _online(await _connectivity.checkConnectivity());
+
+  @override
+  Stream<bool> get onStatusChanged =>
+      _connectivity.onConnectivityChanged.map(_online).distinct();
 }

@@ -1,22 +1,34 @@
-// Authentification par empreinte digitale (local_auth).
+// Authentification par empreinte digitale (local_auth) — Marie-Josée, #11.
 // L'application ne reçoit que le succès ou l'échec : aucune donnée
 // biométrique n'est transmise ni stockée.
-// Responsable : Marie-Josée — issue #11.
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
-class BiometricService {
+enum BiometricResult { success, notRecognized, unavailable }
+
+abstract class BiometricAuthenticator {
+  Future<BiometricResult> authenticate();
+}
+
+class BiometricService implements BiometricAuthenticator {
   BiometricService([LocalAuthentication? auth])
     : _auth = auth ?? LocalAuthentication();
 
   final LocalAuthentication _auth;
 
-  /// true si l'empreinte est validée localement par Android.
-  Future<bool> authenticate() async {
-    final canCheck = await _auth.canCheckBiometrics;
-    if (!canCheck) return false;
-    return _auth.authenticate(
-      localizedReason: 'Confirmez votre présence avec votre empreinte',
-      biometricOnly: true,
-    );
+  @override
+  Future<BiometricResult> authenticate() async {
+    try {
+      final supported = await _auth.isDeviceSupported();
+      final canCheck = await _auth.canCheckBiometrics;
+      if (!supported || !canCheck) return BiometricResult.unavailable;
+      final ok = await _auth.authenticate(
+        localizedReason: 'Confirmez votre présence avec votre empreinte',
+        biometricOnly: true,
+      );
+      return ok ? BiometricResult.success : BiometricResult.notRecognized;
+    } on PlatformException {
+      return BiometricResult.unavailable;
+    }
   }
 }
