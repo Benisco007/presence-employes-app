@@ -1,11 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttendanceCorrectionController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Corrections de présence et journal d'audit.
-| Responsable : Emma — issue #8
+| Correction de présence et journal d'audit.
+| Responsable : Emma
 |--------------------------------------------------------------------------
 |
 | Déclarez ici uniquement les routes de ce module, en respectant le
@@ -13,3 +14,9 @@ use Illuminate\Support\Facades\Route;
 | Ce fichier est importé par routes/api.php : ne pas le modifier là-bas.
 |
 */
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/attendances/{attendance}/correct', [AttendanceCorrectionController::class, 'correct'])
+        ->whereNumber('attendance');
+    Route::get('/audit-logs', [AttendanceCorrectionController::class, 'auditLogs']);
+});

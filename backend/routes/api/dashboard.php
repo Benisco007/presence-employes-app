@@ -1,11 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | Tableau de bord du jour.
-| Responsable : Emma — issue #6
+| Responsable : Emma
 |--------------------------------------------------------------------------
 |
 | Déclarez ici uniquement les routes de ce module, en respectant le
@@ -13,3 +14,7 @@ use Illuminate\Support\Facades\Route;
 | Ce fichier est importé par routes/api.php : ne pas le modifier là-bas.
 |
 */
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/dashboard/today', [DashboardController::class, 'today']);
+});
