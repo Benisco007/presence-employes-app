@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\DepartmentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -13,3 +14,15 @@ use Illuminate\Support\Facades\Route;
 | Ce fichier est importé par routes/api.php : ne pas le modifier là-bas.
 |
 */
+
+Route::middleware(['auth:sanctum', function ($request, $next) {
+    if (! $request->user()?->is_active) {
+        abort(403, 'Votre compte est désactivé.');
+    }
+
+    return $next($request);
+}])->group(function () {
+    Route::get('/departments', [DepartmentController::class, 'index']);
+    Route::post('/departments', [DepartmentController::class, 'store']);
+    Route::put('/departments/{department}', [DepartmentController::class, 'update']);
+});
