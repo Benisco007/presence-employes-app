@@ -1,35 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Navigation de base (Mindy, issue #9).
+import 'role_shell.dart';
+
+/// Navigation (Mindy, issue #9).
 ///
-/// Chaque fonctionnalité ajoute ses routes ici via Mindy (fichier commun),
-/// les écrans eux-mêmes vivent dans lib/features/module/presentation/.
+/// Une seule route racine : [RootPage] restaure la session, affiche la
+/// connexion si aucun jeton valide, sinon la coquille adaptée au rôle.
+/// Les écrans internes (marquage, formulaires, détails) sont poussés
+/// en Navigator classique depuis leurs pages parentes.
 final appRouter = GoRouter(
   initialLocation: '/',
-  routes: [
-    GoRoute(path: '/', builder: (context, state) => const _HomePlaceholder()),
-  ],
+  routes: [GoRoute(path: '/', builder: (context, state) => const RootPage())],
 );
-
-class _HomePlaceholder extends StatelessWidget {
-  const _HomePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Présence des employés')),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Socle Flutter prêt.\n'
-            'Connexion : Mindy (#10) · Présence : Marie-Josée (#11)\n'
-            'Demandes / RH / Directeur : Honoré (#14-#16)',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
-    );
-  }
-}

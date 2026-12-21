@@ -9,6 +9,11 @@ import '../storage/secure_storage.dart';
 /// quand un jeton est stocké. Les réponses suivent le contrat docs/api.md :
 /// succès { "data": ... }, erreur { "message": "...", "errors": {...} }.
 class ApiClient {
+  /// Appelé quand le serveur répond 401 (session expirée) hors login.
+  /// Branché par SessionController pour nettoyer le jeton et revenir
+  /// à l'écran de connexion.
+  static void Function()? onUnauthorized;
+
   ApiClient({SecureStorage? secureStorage, Dio? dio})
     : _secureStorage = secureStorage ?? SecureStorage(),
       dio =
@@ -29,6 +34,14 @@ class ApiClient {
             options.headers['Authorization'] = 'Bearer $token';
           }
           handler.next(options);
+        },
+        onError: (error, handler) {
+          final path = error.requestOptions.path;
+          if (error.response?.statusCode == 401 &&
+              !path.contains('/auth/login')) {
+            onUnauthorized?.call();
+          }
+          handler.next(error);
         },
       ),
     );
