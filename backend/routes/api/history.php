@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\HistoryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -13,3 +14,8 @@ use Illuminate\Support\Facades\Route;
 | Ce fichier est importé par routes/api.php : ne pas le modifier là-bas.
 |
 */
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/employees/{employee}/attendances', [HistoryController::class, 'employeeAttendances'])
+        ->whereNumber('employee');
+});
