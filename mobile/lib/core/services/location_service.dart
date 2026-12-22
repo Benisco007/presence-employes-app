@@ -53,12 +53,21 @@ class LocationService implements LocationProvider {
           permission == LocationPermission.deniedForever) {
         return const LocationFailed(LocationError.permissionDenied);
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
+      Position pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 30),
+          ),
+        );
+      } catch (_) {
+        // Repli : dernière position connue du téléphone (souvent
+        // disponible même quand le GPS met du temps à accrocher).
+        final last = await Geolocator.getLastKnownPosition();
+        if (last == null) rethrow;
+        pos = last;
+      }
       return LocationOk(
         GpsPosition(
           latitude: pos.latitude,

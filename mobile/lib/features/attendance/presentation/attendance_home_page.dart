@@ -74,9 +74,14 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
       _loading = true;
       _error = null;
     });
-    // Synchronise d'abord ce qui attendait (retour de connexion).
-    await _sync?.syncPendingAttendances();
     try {
+      // Synchronise d'abord ce qui attendait (retour de connexion),
+      // sans jamais bloquer l'écran si la base locale ou le réseau
+      // ne répond pas.
+      await _sync?.syncPendingAttendances().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => SyncReport(),
+      );
       final settings = await _repository.settings();
       await _database.cacheSettings(settings);
       final today = await _repository.today();
@@ -90,8 +95,13 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
       });
     } catch (_) {
       // Hors ligne : on retombe sur les paramètres en cache et la file locale.
-      final cached = await _database.cachedSettings();
-      final pending = await _database.pendingForDay(_now);
+      final cached = await _database.cachedSettings().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => null,
+      );
+      final pending = await _database
+          .pendingForDay(_now)
+          .timeout(const Duration(seconds: 5), onTimeout: () => null);
       if (!mounted) return;
       setState(() {
         _settings = cached;
@@ -105,9 +115,50 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
     }
   }
 
+  // Paramètres de repli : la page et le bouton de marquage doivent
+  // s'afficher immédiatement, même si le serveur ou la base locale
+  // ne répond pas. Les vrais paramètres remplacent ceux-ci dès
+  // qu'ils arrivent.
+  static const _fallbackSettings = CompanySettings(
+    expectedArrivalTime: '08:00',
+    lateToleranceMinutes: 10,
+    workingDays: [1, 2, 3, 4, 5],
+    companyLatitude: 6.3703,
+    companyLongitude: 2.3912,
+    allowedRadiusMeters: 100,
+  );
+
   Future<void> _mark() async {
-    final settings = _settings;
-    if (settings == null) return;
+    // Toujours relire les paramètres du serveur avant de marquer :
+    // sinon on compare la position à d'anciennes coordonnées.
+    final messenger = ScaffoldMessenger.of(context);
+    CompanySettings settings;
+    try {
+      settings = await _repository.settings().timeout(
+        const Duration(seconds: 10),
+      );
+      if (mounted) setState(() => _settings = settings);
+    } catch (_) {
+      final cached = await _database.cachedSettings().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => null,
+      );
+      if (cached == null) {
+        if (mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Paramètres de l\'entreprise indisponibles. '
+                'Vérifiez la connexion au serveur puis réessayez.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      settings = cached;
+    }
+    if (!mounted) return;
     final done = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => MarkAttendancePage(
@@ -128,35 +179,40 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Présence')),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF14532D)),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  if (widget.employeeName != null)
-                    Text(
-                      'Bonjour ${widget.employeeName}',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  Text(
-                    formatFrenchDate(_now),
-                    style: const TextStyle(color: Color(0xFF5A5A52)),
-                  ),
-                  const SizedBox(height: 20),
-                  if (_error != null) _errorCard(_error!),
-                  _todayCard(),
-                  const SizedBox(height: 20),
-                  if (_settings != null) _settingsCard(_settings!),
-                ],
+      // Affichage immédiat, sans écran de chargement bloquant :
+      // les données se mettent à jour en arrière-plan.
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (widget.employeeName != null)
+              Text(
+                'Bonjour ${widget.employeeName}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+            Text(
+              formatFrenchDate(_now),
+              style: const TextStyle(color: Color(0xFF5A5A52)),
             ),
+            const SizedBox(height: 20),
+            if (_loading) ...[
+              const LinearProgressIndicator(
+                color: Color(0xFF14532D),
+                backgroundColor: Color(0xFFDCEBE4),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_error != null) _errorCard(_error!),
+            _todayCard(),
+            const SizedBox(height: 20),
+            _settingsCard(_settings ?? _fallbackSettings),
+          ],
+        ),
+      ),
     );
   }
 
@@ -231,7 +287,7 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _settings == null ? null : _mark,
+                onPressed: _mark,
                 icon: const Icon(Icons.fingerprint),
                 label: const Text('Marquer ma présence'),
               ),

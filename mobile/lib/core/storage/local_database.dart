@@ -30,19 +30,26 @@ class LocalDatabase implements LocalAttendanceStore {
   LocalDatabase([QueryExecutor? executor]) : _executor = executor ?? _open();
 
   final QueryExecutor _executor;
-  bool _ready = false;
+  Future<void>? _readyFuture;
 
   static QueryExecutor _open() {
     return LazyDatabase(() async {
       final dir = await getApplicationDocumentsDirectory();
-      return NativeDatabase.createInBackground(
+      // Pas d'isolate d'arrière-plan : sur le téléphone de test, son
+      // ouverture restait bloquée et la page Présence chargeait sans fin.
+      return NativeDatabase(
         File(p.join(dir.path, 'presence_locale.sqlite')),
       );
     });
   }
 
-  Future<void> _ensureReady() async {
-    if (_ready) return;
+  Future<void> _ensureReady() {
+    // Un seul démarrage partagé : les appels concurrents (sync +
+    // cache) attendaient chacun leur ouverture et se bloquaient.
+    return _readyFuture ??= _openAndCreateTables();
+  }
+
+  Future<void> _openAndCreateTables() async {
     await _executor.ensureOpen(_SchemaUser());
     await _executor.runCustom('''
       CREATE TABLE IF NOT EXISTS pending_attendances (
@@ -60,7 +67,6 @@ class LocalDatabase implements LocalAttendanceStore {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       )''');
-    _ready = true;
   }
 
   // --- File hors ligne ---

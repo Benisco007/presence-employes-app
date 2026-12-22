@@ -105,10 +105,10 @@ class _RoleShellState extends State<RoleShell> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: index,
-        children: [for (final tab in tabs) tab.page],
-      ),
+      // Ne construire que l'onglet visible : IndexedStack lançait les
+      // requêtes de tous les onglets en même temps et saturait le
+      // serveur local (chargements interminables sur le téléphone).
+      body: tabs[index].page,
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => _index = i),

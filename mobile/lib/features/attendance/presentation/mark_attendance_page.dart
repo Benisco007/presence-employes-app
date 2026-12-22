@@ -91,7 +91,7 @@ class _MarkAttendancePageState extends State<MarkAttendancePage> {
           _position = position;
           _distance = distance;
         });
-        if (position.accuracyMeters > 50) {
+        if (position.accuracyMeters > 100) {
           setState(() {
             _phase = _Phase.gpsError;
             _errorTitle = 'Position GPS trop imprécise';

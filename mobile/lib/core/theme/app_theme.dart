@@ -97,7 +97,12 @@ class AppTheme {
         backgroundColor: Colors.white,
         selectedColor: const Color(0xFFDCEBE4),
         side: const BorderSide(color: border),
-        labelStyle: const TextStyle(fontSize: 13),
+        labelStyle: const TextStyle(fontSize: 13, color: Color(0xFF2C3631)),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 13,
+          color: primary,
+          fontWeight: FontWeight.w600,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       dividerTheme: const DividerThemeData(color: border, thickness: 1),

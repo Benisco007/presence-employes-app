@@ -105,7 +105,7 @@ class _DirectorHomePageState extends State<DirectorHomePage> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 1.25,
+              childAspectRatio: 1.05,
               children: [
                 _tile(
                   Icons.people_outline,
@@ -264,9 +264,16 @@ class _DirectorHomePageState extends State<DirectorHomePage> {
               '$value',
               style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
             ),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF5B625E)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF5B625E),
+                ),
+              ),
             ),
           ],
         ),
@@ -304,6 +311,8 @@ class _DirectorHomePageState extends State<DirectorHomePage> {
               ),
               Text(
                 subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, color: Color(0xFF5B625E)),
               ),
             ],
