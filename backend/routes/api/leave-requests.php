@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\LeaveRequestController;
+use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,13 +16,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth:sanctum', function ($request, $next) {
-    if (! $request->user()?->is_active) {
-        abort(403, 'Votre compte est désactivé.');
-    }
-
-    return $next($request);
-}])->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
     Route::get('/requests', [LeaveRequestController::class, 'index']);
     Route::post('/requests', [LeaveRequestController::class, 'store']);
     Route::post('/requests/{leaveRequest}/attachment', [LeaveRequestController::class, 'attachment']);
