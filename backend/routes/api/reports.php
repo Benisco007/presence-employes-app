@@ -1,11 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ReportController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Rapports et exports PDF / CSV.
-| Responsable : Emma — issue #7
+| Rapports de présence et export.
+| Responsable : Emma
 |--------------------------------------------------------------------------
 |
 | Déclarez ici uniquement les routes de ce module, en respectant le
@@ -13,3 +14,8 @@ use Illuminate\Support\Facades\Route;
 | Ce fichier est importé par routes/api.php : ne pas le modifier là-bas.
 |
 */
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/reports', [ReportController::class, 'index']);
+    Route::get('/reports/export', [ReportController::class, 'export']);
+});
