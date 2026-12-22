@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,13 +16,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth:sanctum', function ($request, $next) {
-    if (! $request->user()?->is_active) {
-        abort(403, 'Votre compte est désactivé.');
-    }
-
-    return $next($request);
-}])->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
     Route::get('/employees', [EmployeeController::class, 'index']);
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::put('/employees/{employee}', [EmployeeController::class, 'update']);
