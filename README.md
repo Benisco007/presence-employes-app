@@ -13,6 +13,15 @@ Le rapport final du projet se trouve à deux endroits du dépôt, pour être ret
 
 Les deux fichiers sont identiques. Le dossier de documentation s'appelle bien **`docs`** (et non « document »). Il contient aussi le contrat d'API ([`docs/api.md`](docs/api.md)) et l'architecture ([`docs/architecture.md`](docs/architecture.md)).
 
+## APK Android
+
+L'APK Android compilé de l'application se trouve dans les **Releases** du dépôt GitHub, à l'adresse suivante :
+
+- **Release :** [apk-v1.0.1](https://github.com/Benisco007/presence-employes-app/releases/tag/apk-v1.0.1)
+- **Fichier à télécharger :** `presence-employes.apk`
+
+L'APK a été compilé automatiquement par GitHub Actions à partir de la branche `main`, avec le workflow [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml). L'adresse de l'API gravée dans cet APK est `http://192.168.0.106:8000/api/v1` : pour l'utiliser, le serveur Laravel doit être lancé sur le PC correspondant et le téléphone doit être sur le même réseau Wi-Fi. Si l'adresse IP du PC change, relancer le workflow « Compiler l'APK Android » dans l'onglet **Actions** du dépôt en indiquant la nouvelle adresse, puis télécharger l'APK de la nouvelle release.
+
 ## Principe retenu
 
 - L'employé marque sa présence depuis son téléphone Android, à l'arrivée uniquement. Il n'y a ni pointage de départ, ni calcul des heures travaillées.
@@ -82,6 +91,7 @@ Le projet a été mené en groupe de six, avec une répartition par fichiers exc
 6. **Tests.** Tests automatisés exécutés : **72 tests Laravel au vert** côté serveur et **114 tests Flutter au vert** côté mobile. L'application a ensuite été compilée et testée sur un téléphone Android réel, connectée au serveur Laravel local : connexion des trois rôles, page de présence, contrôle GPS du périmètre et empreinte digitale.
 7. **Corrections de terrain.** Les tests sur téléphone ont conduit à plusieurs corrections : autorisation des connexions HTTP locales pour la démonstration, affichage immédiat de la page Présence avec données en arrière-plan, relecture des paramètres du serveur avant chaque marquage, précision GPS acceptée jusqu'à 100 m avec statut « à vérifier » au-delà de 50 m, filtres lisibles, débordements d'interface corrigés, bouton de présence non cliquable après marquage, sélecteur de justificatif.
 8. **Rapport.** Le rapport final, avec page de garde UAC / ENEAM, diagrammes UML, architecture, fonctionnement, réalisation, tests et limites, a été déposé dans le dépôt : à la racine et dans `docs/`.
+9. **APK.** Un workflow GitHub Actions compile l'APK Android release à partir de `main` et le publie dans les Releases du dépôt : la release `apk-v1.0.1` contient le fichier `presence-employes.apk` téléchargeable.
 
 ## Installation et lancement
 
@@ -158,3 +168,4 @@ Avant de tester le marquage, se connecter en Directeur / Administrateur et régl
 - [x] Tests automatisés : 72 tests Laravel et 114 tests Flutter au vert
 - [x] Application compilée et testée sur téléphone Android réel
 - [x] Rapport final déposé dans le dépôt, à la racine et dans `docs/`
+- [x] APK Android compilé par GitHub Actions et publié en release (`apk-v1.0.1`, fichier `presence-employes.apk`)
