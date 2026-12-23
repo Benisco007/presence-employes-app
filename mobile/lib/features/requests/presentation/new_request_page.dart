@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_error.dart';
@@ -10,17 +13,21 @@ import 'request_card.dart';
 /// Nouvelle demande (Honoré, issue #14) : type, dates, motif obligatoire,
 /// justificatif facultatif. Renvoie `true` à la page précédente en cas de
 /// succès, pour qu'elle rafraîchisse la liste.
+typedef AttachmentPicker = Future<PlatformFile?> Function();
+
 class NewRequestPage extends StatefulWidget {
   const NewRequestPage({
     super.key,
     this.repository,
     this.initialStartDate,
     this.initialEndDate,
+    this.attachmentPicker,
   });
 
   final RequestsRepository? repository;
   final DateTime? initialStartDate;
   final DateTime? initialEndDate;
+  final AttachmentPicker? attachmentPicker;
 
   @override
   State<NewRequestPage> createState() => _NewRequestPageState();
@@ -31,7 +38,10 @@ class _NewRequestPageState extends State<NewRequestPage> {
       widget.repository ?? ApiRequestsRepository();
   final _formKey = GlobalKey<FormState>();
   final _reasonController = TextEditingController();
-  final _attachmentController = TextEditingController();
+  PlatformFile? _attachment;
+  Uint8List? _attachmentBytes;
+  String? _attachmentError;
+  bool _pickingAttachment = false;
 
   RequestType _type = RequestType.leave;
   late DateTime _startDate;
@@ -53,7 +63,6 @@ class _NewRequestPageState extends State<NewRequestPage> {
   @override
   void dispose() {
     _reasonController.dispose();
-    _attachmentController.dispose();
     super.dispose();
   }
 
@@ -76,6 +85,64 @@ class _NewRequestPageState extends State<NewRequestPage> {
       }
       _dateError = null;
     });
+  }
+
+  Future<void> _pickAttachment() async {
+    setState(() {
+      _pickingAttachment = true;
+      _attachmentError = null;
+    });
+    try {
+      final picker =
+          widget.attachmentPicker ??
+          () => FilePicker.pickFile(
+            dialogTitle: 'Choisir un justificatif',
+            type: FileType.custom,
+            allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+          );
+      final picked = await picker();
+      if (picked == null || !mounted) return;
+      final extension = picked.extension?.toLowerCase();
+      if (!const {'pdf', 'jpg', 'jpeg', 'png'}.contains(extension)) {
+        setState(() {
+          _attachmentError =
+              'Format non accepté : choisissez un PDF, JPG ou PNG.';
+        });
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        setState(() => _attachmentError = 'Le fichier choisi est vide.');
+        return;
+      }
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() {
+          _attachmentError = 'Fichier trop volumineux : 5 Mo maximum.';
+        });
+        return;
+      }
+      setState(() {
+        _attachment = picked;
+        _attachmentBytes = bytes;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _attachmentError = "Impossible de lire le fichier choisi. Réessayez.";
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes o';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
   }
 
   Future<void> _submit() async {
@@ -101,10 +168,15 @@ class _NewRequestPageState extends State<NewRequestPage> {
         reason: _reasonController.text,
       );
       if (!mounted) return;
-      final attachmentPath = _attachmentController.text.trim();
-      if (attachmentPath.isNotEmpty) {
+      final attachment = _attachment;
+      final attachmentBytes = _attachmentBytes;
+      if (attachment != null && attachmentBytes != null) {
         try {
-          await _repository.uploadAttachment(created.id, attachmentPath);
+          await _repository.uploadAttachment(
+            created.id,
+            fileName: attachment.name,
+            bytes: attachmentBytes,
+          );
         } catch (e) {
           if (!mounted) return;
           // La demande existe : on signale l'échec du justificatif
@@ -202,19 +274,85 @@ class _NewRequestPageState extends State<NewRequestPage> {
             ),
             const SizedBox(height: 16),
             const _FieldLabel('Justificatif (facultatif)'),
-            TextField(
-              controller: _attachmentController,
-              enabled: !_sending,
-              decoration: const InputDecoration(
-                hintText: 'Chemin du fichier sur cet appareil',
-                prefixIcon: Icon(Icons.attach_file),
-                helperText:
-                    'Laissez vide pour envoyer sans justificatif. '
-                    "Le sélecteur de fichier n'est pas encore intégré : "
-                    'indiquez le chemin du fichier à joindre.',
-                helperMaxLines: 3,
+            if (_attachment == null)
+              OutlinedButton.icon(
+                onPressed: _sending || _pickingAttachment
+                    ? null
+                    : _pickAttachment,
+                icon: _pickingAttachment
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.attach_file),
+                label: Text(
+                  _pickingAttachment
+                      ? 'Ouverture du sélecteur…'
+                      : 'Choisir un justificatif',
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFCFCDC4)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.description_outlined),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _attachment!.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            _formatFileSize(_attachmentBytes?.length ?? 0),
+                            style: const TextStyle(
+                              color: Color(0xFF5A5A52),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Retirer le justificatif',
+                      onPressed: _sending
+                          ? null
+                          : () => setState(() {
+                              _attachment = null;
+                              _attachmentBytes = null;
+                              _attachmentError = null;
+                            }),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
               ),
+            const SizedBox(height: 6),
+            const Text(
+              'PDF, JPG ou PNG, 5 Mo maximum. '
+              'Laissez vide pour envoyer sans justificatif.',
+              style: TextStyle(color: Color(0xFF5A5A52), fontSize: 13),
             ),
+            if (_attachmentError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _attachmentError!,
+                style: const TextStyle(color: Color(0xFFA3261D)),
+              ),
+            ],
             if (_submitError != null) ...[
               const SizedBox(height: 16),
               Container(

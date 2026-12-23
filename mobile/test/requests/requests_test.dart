@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:presence_employes/core/network/api_error.dart';
@@ -47,6 +48,8 @@ class FakeRequestsRepository implements RequestsRepository {
   Object? uploadError;
   int createCalls = 0;
   int uploadCalls = 0;
+  String? uploadedFileName;
+  Uint8List? uploadedBytes;
   final approvedIds = <int>[];
   final rejected = <(int, String)>[];
 
@@ -76,8 +79,14 @@ class FakeRequestsRepository implements RequestsRepository {
   }
 
   @override
-  Future<LeaveRequest> uploadAttachment(int id, String filePath) async {
+  Future<LeaveRequest> uploadAttachment(
+    int id, {
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
     uploadCalls++;
+    uploadedFileName = fileName;
+    uploadedBytes = bytes;
     if (uploadError != null) throw uploadError!;
     return sample(id: id);
   }
@@ -220,17 +229,19 @@ void main() {
       expect(captured.last.path, '/requests/5/reject');
       expect(captured.last.data, {'comment': 'Effectif insuffisant'});
 
-      final file = File('${Directory.systemTemp.path}/justificatif-test.pdf')
-        ..writeAsStringSync('pdf');
-      addTearDown(file.deleteSync);
-      await repo.uploadAttachment(5, file.path);
+      await repo.uploadAttachment(
+        5,
+        fileName: 'justificatif-test.pdf',
+        bytes: Uint8List.fromList(utf8.encode('pdf')),
+      );
       expect(captured.last.path, '/requests/5/attachment');
       final formData = captured.last.data as FormData;
       expect(formData.files.single.key, 'file');
       expect(formData.files.single.value.filename, 'justificatif-test.pdf');
+      expect(formData.files.single.value.length, 3);
 
       await expectLater(
-        repo.uploadAttachment(5, '/chemin/introuvable.pdf'),
+        repo.uploadAttachment(5, fileName: 'vide.pdf', bytes: Uint8List(0)),
         throwsA(isA<ApiException>()),
       );
     });
@@ -346,20 +357,56 @@ void main() {
       expect(find.text('Nouvelle demande'), findsOneWidget);
     });
 
+    testWidgets('sélecteur : PDF choisi, nom affiché et envoyé', (
+      tester,
+    ) async {
+      final repo = FakeRequestsRepository();
+      await pumpTall(
+        tester,
+        NewRequestPage(
+          repository: repo,
+          attachmentPicker: () async => _FakePlatformFile(
+            'justificatif.pdf',
+            Uint8List.fromList(utf8.encode('pdf')),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'Justification');
+      await tester.tap(find.text('Choisir un justificatif'));
+      await tester.pumpAndSettle();
+      expect(find.text('justificatif.pdf'), findsOneWidget);
+
+      await tester.tap(find.text('Envoyer la demande'));
+      await tester.pumpAndSettle();
+
+      expect(repo.createCalls, 1);
+      expect(repo.uploadCalls, 1);
+      expect(repo.uploadedFileName, 'justificatif.pdf');
+      expect(repo.uploadedBytes, utf8.encode('pdf'));
+    });
+
     testWidgets("échec du justificatif signalé sans perdre la demande", (
       tester,
     ) async {
       final repo = FakeRequestsRepository()
         ..uploadError = const ApiException('Fichier trop volumineux.');
-      await pumpTall(tester, MyRequestsPage(repository: repo));
+      await pumpTall(
+        tester,
+        MyRequestsPage(
+          repository: repo,
+          attachmentPicker: () async => _FakePlatformFile(
+            'justificatif.pdf',
+            Uint8List.fromList(utf8.encode('pdf')),
+          ),
+        ),
+      );
 
       await tester.tap(find.text('Nouvelle demande'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Justification');
-      await tester.enterText(
-        find.byType(TextField).last,
-        '/tmp/justificatif.pdf',
-      );
+      await tester.tap(find.text('Choisir un justificatif'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Envoyer la demande'));
       await tester.pumpAndSettle();
 
@@ -492,4 +539,30 @@ class _FakeAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+final class _FakePlatformFile extends PlatformFile {
+  _FakePlatformFile(this.name, this.bytes);
+
+  @override
+  final String name;
+  final Uint8List bytes;
+
+  @override
+  Uri get uri => Uri.file('/tmp/$name');
+
+  @override
+  XFile get xFile => XFile.fromData(bytes, name: name);
+
+  @override
+  int? lengthSync() => bytes.length;
+
+  @override
+  Future<int?> length() async => bytes.length;
+
+  @override
+  Future<Uint8List> readAsBytes() async => bytes;
+
+  @override
+  Stream<Uint8List> readAsByteStream() => Stream.value(bytes);
 }

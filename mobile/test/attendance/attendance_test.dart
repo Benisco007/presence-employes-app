@@ -287,7 +287,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Présence non marquée'), findsOneWidget);
       expect(find.text('Marquer ma présence'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Marquer ma présence'),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNotNull);
       expect(find.textContaining('Arrivée prévue à 08:00'), findsOneWidget);
+      await db.close();
+    });
+
+    testWidgets('présence déjà marquée : bouton désactivé', (tester) async {
+      final db = memoryDatabase();
+      final repo = FakeRepository()
+        ..todayRecord = AttendanceRecord(
+          clientUuid: 'uuid-serveur',
+          capturedAt: DateTime(2026, 12, 21, 7, 58),
+          status: AttendanceStatus.present,
+        );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: AttendanceHomePage(
+            repository: repo,
+            database: db,
+            connectivity: FakeConnectivity(true),
+            now: () => DateTime(2026, 12, 21, 9),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Présence déjà marquée'), findsOneWidget);
+      expect(find.text('Marquer ma présence'), findsNothing);
+      final button = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Présence déjà marquée'),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
       await db.close();
     });
   });

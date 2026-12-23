@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -23,7 +23,11 @@ abstract class RequestsRepository {
   });
 
   /// Joint un justificatif (multipart, champ « file »).
-  Future<LeaveRequest> uploadAttachment(int id, String filePath);
+  Future<LeaveRequest> uploadAttachment(
+    int id, {
+    required String fileName,
+    required Uint8List bytes,
+  });
 
   /// Demandes de l'équipe (Responsable / RH et Directeur).
   Future<List<LeaveRequest>> teamRequests({RequestStatus? status});
@@ -85,19 +89,17 @@ class ApiRequestsRepository implements RequestsRepository {
   }
 
   @override
-  Future<LeaveRequest> uploadAttachment(int id, String filePath) async {
-    final path = filePath.trim();
-    if (!File(path).existsSync()) {
-      throw const ApiException(
-        "Le fichier du justificatif est introuvable sur cet appareil.",
-      );
+  Future<LeaveRequest> uploadAttachment(
+    int id, {
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    if (bytes.isEmpty) {
+      throw const ApiException('Le justificatif choisi est vide.');
     }
     try {
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          path,
-          filename: path.split(RegExp(r'[/\\]')).last,
-        ),
+        'file': MultipartFile.fromBytes(bytes, filename: fileName),
       });
       final res = await _dio.post<dynamic>(
         '/requests/$id/attachment',

@@ -10,9 +10,10 @@ import 'request_card.dart';
 /// Mes demandes (Honoré, issue #14) : liste, filtre par statut,
 /// nouvelle demande, motif de refus visible.
 class MyRequestsPage extends StatefulWidget {
-  const MyRequestsPage({super.key, this.repository});
+  const MyRequestsPage({super.key, this.repository, this.attachmentPicker});
 
   final RequestsRepository? repository;
+  final AttachmentPicker? attachmentPicker;
 
   @override
   State<MyRequestsPage> createState() => _MyRequestsPageState();
@@ -57,7 +58,10 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
   Future<void> _openNewRequest() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => NewRequestPage(repository: _repository),
+        builder: (_) => NewRequestPage(
+          repository: _repository,
+          attachmentPicker: widget.attachmentPicker,
+        ),
       ),
     );
     if (created == true && mounted) await _load();

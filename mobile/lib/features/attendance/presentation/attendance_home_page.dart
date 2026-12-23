@@ -129,6 +129,7 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
   );
 
   Future<void> _mark() async {
+    if (_loading || _today != null || _pendingToday != null) return;
     // Toujours relire les paramètres du serveur avant de marquer :
     // sinon on compare la position à d'anciennes coordonnées.
     final messenger = ScaffoldMessenger.of(context);
@@ -258,6 +259,12 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
               ),
               const SizedBox(height: 8),
               const Text('Votre présence du jour est enregistrée.'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: null,
+                icon: Icon(Icons.check_circle_outline),
+                label: Text('Présence déjà marquée'),
+              ),
             ] else if (pending != null) ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -287,9 +294,13 @@ class _AttendanceHomePageState extends State<AttendanceHomePage> {
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _mark,
-                icon: const Icon(Icons.fingerprint),
-                label: const Text('Marquer ma présence'),
+                onPressed: _loading ? null : _mark,
+                icon: Icon(_loading ? Icons.hourglass_top : Icons.fingerprint),
+                label: Text(
+                  _loading
+                      ? 'Vérification de la présence…'
+                      : 'Marquer ma présence',
+                ),
               ),
             ],
           ],
